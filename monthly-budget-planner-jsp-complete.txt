@@ -1,0 +1,2584 @@
+// ========================================
+// FILE: monthly-budget-planner-jsp/README.md
+// LAYER: Guide
+// ========================================
+
+# Monthly Budget Planner (Java JSP, Servlets, JDBC & MySQL)
+
+A beginner-friendly web application built strictly with **Java (JSP & Servlets)**, **HTML/CSS/JavaScript/Bootstrap 5**, **JDBC**, **MySQL**, and **Apache Tomcat**.
+
+> Note: This AI Studio preview sandbox runs Node.js without a JVM/Tomcat server, so the live preview stays as a web counterpart while this folder (`monthly-budget-planner-jsp/`) holds the **complete, real Java JSP + Servlet + MySQL project** ready to run in Eclipse or IntelliJ IDEA.
+
+## Complete Folder Structure
+```
+monthly-budget-planner-jsp/
+├── pom.xml
+├── README.md
+├── sql/
+│   └── monthly_budget_planner.sql
+└── src/main/
+    ├── java/com/budget/
+    │   ├── util/
+    │   │   ├── DBConnection.java
+    │   │   ├── PasswordUtil.java
+    │   │   └── HtmlUtil.java
+    │   ├── model/
+    │   │   ├── User.java
+    │   │   ├── Income.java
+    │   │   ├── Expense.java
+    │   │   ├── BudgetCategory.java
+    │   │   └── MonthlyBudget.java
+    │   ├── dao/
+    │   │   ├── UserDAO.java
+    │   │   ├── IncomeDAO.java
+    │   │   ├── ExpenseDAO.java
+    │   │   └── BudgetDAO.java
+    │   └── servlet/
+    │       ├── RegisterServlet.java
+    │       ├── LoginServlet.java
+    │       ├── LogoutServlet.java
+    │       ├── DashboardServlet.java
+    │       ├── IncomeServlet.java
+    │       ├── ExpenseServlet.java
+    │       ├── BudgetServlet.java
+    │       └── ReportServlet.java
+    └── webapp/
+        ├── WEB-INF/
+        │   └── web.xml
+        ├── assets/
+        │   ├── css/style.css
+        │   └── js/app.js
+        ├── includes/
+        │   └── sidebar.jsp
+        ├── index.jsp
+        ├── login.jsp
+        ├── register.jsp
+        ├── dashboard.jsp
+        ├── income.jsp
+        ├── expenses.jsp
+        ├── budget.jsp
+        └── reports.jsp
+```
+
+## How Java Connects to MySQL Using JDBC
+1. **Load MySQL Driver**: `Class.forName("com.mysql.cj.jdbc.Driver");` registers the MySQL Connector/J driver with `DriverManager`.
+2. **Open Connection**: `DriverManager.getConnection(url, user, password)` creates a live socket session to the `monthly_budget_planner` database.
+3. **Prepare SQL Statement**: Every DAO uses `PreparedStatement` with `?` placeholders to bind user inputs safely and prevent SQL injection.
+4. **Execute & Map Results**: `executeQuery()` returns a `ResultSet` (mapped into Java model objects like `Expense`, `Income`); `executeUpdate()` runs `INSERT`, `UPDATE`, or `DELETE`.
+5. **Auto-Close Resources**: `try-with-resources` automatically closes `Connection`, `PreparedStatement`, and `ResultSet` to prevent memory leaks.
+
+## Step 1: Create the MySQL Database
+Open MySQL Workbench or terminal and run:
+```bash
+mysql -u root -p < sql/monthly_budget_planner.sql
+```
+
+## Step 2: Set Database Environment Variables
+Set these before starting Tomcat (never hardcode real passwords in Git):
+- `DB_URL` = `jdbc:mysql://localhost:3306/monthly_budget_planner?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC`
+- `DB_USER` = `root`
+- `DB_PASSWORD` = `your_mysql_password`
+
+## Step 3A: Run in Eclipse IDE (with Apache Tomcat 10.1)
+1. Install **Eclipse IDE for Enterprise Java and Web Developers**, **JDK 17+**, **MySQL 8.0**, and **Apache Tomcat 10.1**.
+2. File → Import → Maven → **Existing Maven Projects** → select `monthly-budget-planner-jsp/` → Finish.
+3. Right-click project → Properties → Targeted Runtimes → check **Apache Tomcat v10.1** → Apply.
+4. Window → Show View → **Servers** → double-click Tomcat v10.1 → **Open launch configuration** → Environment tab → add `DB_URL`, `DB_USER`, `DB_PASSWORD`.
+5. Right-click project → **Run As → Run on Server** → choose Tomcat v10.1.
+6. Open `http://localhost:8080/monthly-budget-planner/` in your browser.
+
+## Step 3B: Run in IntelliJ IDEA Ultimate (or Smart Tomcat plugin)
+1. File → Open → select `monthly-budget-planner-jsp/pom.xml` → Open as Project.
+2. Wait for Maven to download `mysql-connector-j` and `jakarta.servlet-api`.
+3. Run → Edit Configurations → **+ → Tomcat Server → Local** (point to Tomcat 10.1 folder).
+4. In the **Deployment** tab → **+** → Artifact → `monthly-budget-planner:war exploded`, set Application context to `/monthly-budget-planner`.
+5. In the **Server** tab → Environment variables → add `DB_URL`, `DB_USER`, `DB_PASSWORD`.
+6. Click **Run** and visit `http://localhost:8080/monthly-budget-planner/`.
+
+> **Using Tomcat 9?** Tomcat 9 uses `javax.servlet.*` instead of `jakarta.servlet.*`. If you must use Tomcat 9, change `jakarta.servlet` imports to `javax.servlet` and set `javax.servlet-api` 4.0.1 in `pom.xml`.
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/pom.xml
+// LAYER: Build (Maven)
+// ========================================
+
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.budget</groupId>
+    <artifactId>monthly-budget-planner</artifactId>
+    <version>1.0.0</version>
+    <packaging>war</packaging>
+    <name>Monthly Budget Planner</name>
+
+    <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+        <!-- Apache Tomcat 10.1+ Servlet API -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.0.0</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- MySQL JDBC Driver -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>8.4.0</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>monthly-budget-planner</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/sql/monthly_budget_planner.sql
+// LAYER: Database (MySQL)
+// ========================================
+
+-- Create Database
+CREATE DATABASE IF NOT EXISTS monthly_budget_planner;
+USE monthly_budget_planner;
+
+-- 1. Users Table
+CREATE TABLE IF NOT EXISTS users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    email VARCHAR(120) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. Income Table
+CREATE TABLE IF NOT EXISTS income (
+    income_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    source VARCHAR(100) NOT NULL,
+    amount DECIMAL(12, 2) NOT NULL CHECK (amount > 0),
+    income_date DATE NOT NULL,
+    month_key CHAR(7) NOT NULL, -- Format: YYYY-MM
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    INDEX idx_income_user_month (user_id, month_key)
+);
+
+-- 3. Budget Categories Table (Category-wise spending limits)
+CREATE TABLE IF NOT EXISTS budget_categories (
+    category_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    category_name VARCHAR(50) NOT NULL,
+    month_key CHAR(7) NOT NULL, -- Format: YYYY-MM
+    limit_amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00 CHECK (limit_amount >= 0),
+    UNIQUE KEY uniq_user_cat_month (user_id, category_name, month_key),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+-- 4. Monthly Budget Table (Overall monthly budget target)
+CREATE TABLE IF NOT EXISTS monthly_budget (
+    budget_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    month_key CHAR(7) NOT NULL, -- Format: YYYY-MM
+    total_budget DECIMAL(12, 2) NOT NULL CHECK (total_budget >= 0),
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_user_month (user_id, month_key),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+-- 5. Expenses Table
+CREATE TABLE IF NOT EXISTS expenses (
+    expense_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    category_id INT NULL,
+    expense_name VARCHAR(100) NOT NULL,
+    category_name VARCHAR(50) NOT NULL,
+    amount DECIMAL(12, 2) NOT NULL CHECK (amount > 0),
+    expense_date DATE NOT NULL,
+    month_key CHAR(7) NOT NULL, -- Format: YYYY-MM
+    notes VARCHAR(200) DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (category_id) REFERENCES budget_categories(category_id) ON DELETE SET NULL,
+    INDEX idx_exp_user_month (user_id, month_key),
+    INDEX idx_exp_date (expense_date)
+);
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/WEB-INF/web.xml
+// LAYER: Tomcat Config
+// ========================================
+
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+         version="6.0">
+
+    <display-name>Monthly Budget Planner</display-name>
+
+    <welcome-file-list>
+        <welcome-file>index.jsp</welcome-file>
+    </welcome-file-list>
+
+    <session-config>
+        <session-timeout>30</session-timeout>
+    </session-config>
+</web-app>
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/util/DBConnection.java
+// LAYER: JDBC Utility
+// ========================================
+
+package com.budget.util;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+
+/**
+ * JDBC helper class that connects Java Servlets/DAOs to MySQL.
+ * Configure DB_URL, DB_USER, and DB_PASSWORD in Tomcat Environment Variables.
+ */
+public final class DBConnection {
+
+    private static final String DEFAULT_URL =
+        "jdbc:mysql://localhost:3306/monthly_budget_planner?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
+
+    private DBConnection() {
+    }
+
+    public static Connection getConnection() throws SQLException {
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("MySQL JDBC Driver not found. Add mysql-connector-j JAR.", e);
+        }
+
+        String url = System.getenv().getOrDefault("DB_URL", DEFAULT_URL);
+        String user = System.getenv().getOrDefault("DB_USER", "root");
+        String password = System.getenv().getOrDefault("DB_PASSWORD", "");
+
+        return DriverManager.getConnection(url, user, password);
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/util/PasswordUtil.java
+// LAYER: Security Utility
+// ========================================
+
+package com.budget.util;
+
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.security.spec.InvalidKeySpecException;
+import java.util.Base64;
+
+/**
+ * Secure password hashing using PBKDF2WithHmacSHA256 (built into Java).
+ * Stored format: base64(salt):base64(hash)
+ */
+public final class PasswordUtil {
+
+    private static final int ITERATIONS = 65536;
+    private static final int KEY_LENGTH = 256;
+    private static final int SALT_BYTES = 16;
+
+    private PasswordUtil() {
+    }
+
+    public static String hashPassword(String plainPassword) {
+        byte[] salt = new byte[SALT_BYTES];
+        new SecureRandom().nextBytes(salt);
+        byte[] hash = pbkdf2(plainPassword.toCharArray(), salt);
+        return Base64.getEncoder().encodeToString(salt) + ":"
+             + Base64.getEncoder().encodeToString(hash);
+    }
+
+    public static boolean verifyPassword(String plainPassword, String storedValue) {
+        if (storedValue == null || !storedValue.contains(":")) {
+            return false;
+        }
+        String[] parts = storedValue.split(":");
+        if (parts.length != 2) {
+            return false;
+        }
+        byte[] salt = Base64.getDecoder().decode(parts[0]);
+        byte[] expectedHash = Base64.getDecoder().decode(parts[1]);
+        byte[] actualHash = pbkdf2(plainPassword.toCharArray(), salt);
+        return MessageDigest.isEqual(expectedHash, actualHash);
+    }
+
+    private static byte[] pbkdf2(char[] password, byte[] salt) {
+        try {
+            PBEKeySpec spec = new PBEKeySpec(password, salt, ITERATIONS, KEY_LENGTH);
+            SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+            return skf.generateSecret(spec).getEncoded();
+        } catch (NoSuchAlgorithmException | InvalidKeySpecException e) {
+            throw new IllegalStateException("Password hashing failed", e);
+        }
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/util/HtmlUtil.java
+// LAYER: Security Utility
+// ========================================
+
+package com.budget.util;
+
+public final class HtmlUtil {
+
+    private HtmlUtil() {
+    }
+
+    public static String esc(String input) {
+        if (input == null) {
+            return "";
+        }
+        return input
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&#39;");
+    }
+
+    public static String jsEsc(String input) {
+        if (input == null) {
+            return "";
+        }
+        return input
+            .replace("\\", "\\\\")
+            .replace("'", "\\'")
+            .replace("\"", "\\\"")
+            .replace("\r", "")
+            .replace("\n", " ");
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/model/User.java
+// LAYER: Model (POJO)
+// ========================================
+
+package com.budget.model;
+
+public class User {
+    private int userId;
+    private String fullName;
+    private String username;
+    private String email;
+    private String passwordHash;
+
+    public User() {}
+
+    public User(int userId, String fullName, String username, String email, String passwordHash) {
+        this.userId = userId;
+        this.fullName = fullName;
+        this.username = username;
+        this.email = email;
+        this.passwordHash = passwordHash;
+    }
+
+    public int getUserId() { return userId; }
+    public void setUserId(int userId) { this.userId = userId; }
+
+    public String getFullName() { return fullName; }
+    public void setFullName(String fullName) { this.fullName = fullName; }
+
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public String getPasswordHash() { return passwordHash; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/model/Income.java
+// LAYER: Model (POJO)
+// ========================================
+
+package com.budget.model;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+public class Income {
+    private int incomeId;
+    private int userId;
+    private String source;
+    private BigDecimal amount;
+    private LocalDate incomeDate;
+    private String monthKey;
+
+    public Income() {}
+
+    public Income(int incomeId, int userId, String source, BigDecimal amount,
+                  LocalDate incomeDate, String monthKey) {
+        this.incomeId = incomeId;
+        this.userId = userId;
+        this.source = source;
+        this.amount = amount;
+        this.incomeDate = incomeDate;
+        this.monthKey = monthKey;
+    }
+
+    public int getIncomeId() { return incomeId; }
+    public void setIncomeId(int incomeId) { this.incomeId = incomeId; }
+
+    public int getUserId() { return userId; }
+    public void setUserId(int userId) { this.userId = userId; }
+
+    public String getSource() { return source; }
+    public void setSource(String source) { this.source = source; }
+
+    public BigDecimal getAmount() { return amount; }
+    public void setAmount(BigDecimal amount) { this.amount = amount; }
+
+    public LocalDate getIncomeDate() { return incomeDate; }
+    public void setIncomeDate(LocalDate incomeDate) { this.incomeDate = incomeDate; }
+
+    public String getMonthKey() { return monthKey; }
+    public void setMonthKey(String monthKey) { this.monthKey = monthKey; }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/model/Expense.java
+// LAYER: Model (POJO)
+// ========================================
+
+package com.budget.model;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+public class Expense {
+    private int expenseId;
+    private int userId;
+    private Integer categoryId;
+    private String expenseName;
+    private String categoryName;
+    private BigDecimal amount;
+    private LocalDate expenseDate;
+    private String monthKey;
+    private String notes;
+
+    public Expense() {}
+
+    public Expense(int expenseId, int userId, Integer categoryId, String expenseName,
+                   String categoryName, BigDecimal amount, LocalDate expenseDate,
+                   String monthKey, String notes) {
+        this.expenseId = expenseId;
+        this.userId = userId;
+        this.categoryId = categoryId;
+        this.expenseName = expenseName;
+        this.categoryName = categoryName;
+        this.amount = amount;
+        this.expenseDate = expenseDate;
+        this.monthKey = monthKey;
+        this.notes = notes == null ? "" : notes;
+    }
+
+    public int getExpenseId() { return expenseId; }
+    public void setExpenseId(int expenseId) { this.expenseId = expenseId; }
+
+    public int getUserId() { return userId; }
+    public void setUserId(int userId) { this.userId = userId; }
+
+    public Integer getCategoryId() { return categoryId; }
+    public void setCategoryId(Integer categoryId) { this.categoryId = categoryId; }
+
+    public String getExpenseName() { return expenseName; }
+    public void setExpenseName(String expenseName) { this.expenseName = expenseName; }
+
+    public String getCategoryName() { return categoryName; }
+    public void setCategoryName(String categoryName) { this.categoryName = categoryName; }
+
+    public BigDecimal getAmount() { return amount; }
+    public void setAmount(BigDecimal amount) { this.amount = amount; }
+
+    public LocalDate getExpenseDate() { return expenseDate; }
+    public void setExpenseDate(LocalDate expenseDate) { this.expenseDate = expenseDate; }
+
+    public String getMonthKey() { return monthKey; }
+    public void setMonthKey(String monthKey) { this.monthKey = monthKey; }
+
+    public String getNotes() { return notes; }
+    public void setNotes(String notes) { this.notes = notes; }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/model/BudgetCategory.java
+// LAYER: Model (POJO)
+// ========================================
+
+package com.budget.model;
+
+import java.math.BigDecimal;
+
+public class BudgetCategory {
+    private int categoryId;
+    private int userId;
+    private String categoryName;
+    private String monthKey;
+    private BigDecimal limitAmount;
+    private BigDecimal spentAmount = BigDecimal.ZERO;
+
+    public BudgetCategory() {}
+
+    public BudgetCategory(int categoryId, int userId, String categoryName,
+                          String monthKey, BigDecimal limitAmount) {
+        this.categoryId = categoryId;
+        this.userId = userId;
+        this.categoryName = categoryName;
+        this.monthKey = monthKey;
+        this.limitAmount = limitAmount;
+    }
+
+    public int getCategoryId() { return categoryId; }
+    public int getUserId() { return userId; }
+    public String getCategoryName() { return categoryName; }
+    public String getMonthKey() { return monthKey; }
+    public BigDecimal getLimitAmount() { return limitAmount; }
+
+    public BigDecimal getSpentAmount() { return spentAmount; }
+    public void setSpentAmount(BigDecimal spentAmount) { this.spentAmount = spentAmount; }
+
+    public BigDecimal getRemainingAmount() {
+        return limitAmount.subtract(spentAmount);
+    }
+
+    public boolean isOverBudget() {
+        return limitAmount.compareTo(BigDecimal.ZERO) > 0 && spentAmount.compareTo(limitAmount) > 0;
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/model/MonthlyBudget.java
+// LAYER: Model (POJO)
+// ========================================
+
+package com.budget.model;
+
+import java.math.BigDecimal;
+
+public class MonthlyBudget {
+    private int budgetId;
+    private int userId;
+    private String monthKey;
+    private BigDecimal totalBudget;
+
+    public MonthlyBudget(int budgetId, int userId, String monthKey, BigDecimal totalBudget) {
+        this.budgetId = budgetId;
+        this.userId = userId;
+        this.monthKey = monthKey;
+        this.totalBudget = totalBudget;
+    }
+
+    public int getBudgetId() { return budgetId; }
+    public int getUserId() { return userId; }
+    public String getMonthKey() { return monthKey; }
+    public BigDecimal getTotalBudget() { return totalBudget; }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/dao/UserDAO.java
+// LAYER: DAO (JDBC)
+// ========================================
+
+package com.budget.dao;
+
+import com.budget.model.User;
+import com.budget.util.DBConnection;
+
+import java.sql.*;
+
+public class UserDAO {
+
+    public boolean usernameOrEmailExists(String username, String email) throws SQLException {
+        String sql = "SELECT 1 FROM users WHERE username = ? OR email = ? LIMIT 1";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username);
+            ps.setString(2, email);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    public int register(User user) throws SQLException {
+        String sql = "INSERT INTO users (full_name, username, email, password_hash) VALUES (?, ?, ?, ?)";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, user.getFullName());
+            ps.setString(2, user.getUsername());
+            ps.setString(3, user.getEmail());
+            ps.setString(4, user.getPasswordHash());
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
+            }
+        }
+        return -1;
+    }
+
+    public User findByUsername(String username) throws SQLException {
+        String sql = "SELECT user_id, full_name, username, email, password_hash FROM users WHERE username = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new User(
+                        rs.getInt("user_id"),
+                        rs.getString("full_name"),
+                        rs.getString("username"),
+                        rs.getString("email"),
+                        rs.getString("password_hash")
+                    );
+                }
+            }
+        }
+        return null;
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/dao/IncomeDAO.java
+// LAYER: DAO (JDBC)
+// ========================================
+
+package com.budget.dao;
+
+import com.budget.model.Income;
+import com.budget.util.DBConnection;
+
+import java.math.BigDecimal;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+
+public class IncomeDAO {
+
+    public void addIncome(Income income) throws SQLException {
+        String sql = "INSERT INTO income (user_id, source, amount, income_date, month_key) VALUES (?, ?, ?, ?, ?)";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, income.getUserId());
+            ps.setString(2, income.getSource());
+            ps.setBigDecimal(3, income.getAmount());
+            ps.setDate(4, Date.valueOf(income.getIncomeDate()));
+            ps.setString(5, income.getMonthKey());
+            ps.executeUpdate();
+        }
+    }
+
+    public List<Income> getByMonth(int userId, String monthKey) throws SQLException {
+        String sql = "SELECT income_id, user_id, source, amount, income_date, month_key "
+                   + "FROM income WHERE user_id = ? AND month_key = ? ORDER BY income_date DESC, income_id DESC";
+        List<Income> list = new ArrayList<>();
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, monthKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new Income(
+                        rs.getInt("income_id"),
+                        rs.getInt("user_id"),
+                        rs.getString("source"),
+                        rs.getBigDecimal("amount"),
+                        rs.getDate("income_date").toLocalDate(),
+                        rs.getString("month_key")
+                    ));
+                }
+            }
+        }
+        return list;
+    }
+
+    public BigDecimal getTotalIncome(int userId, String monthKey) throws SQLException {
+        String sql = "SELECT COALESCE(SUM(amount), 0) AS total FROM income WHERE user_id = ? AND month_key = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, monthKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getBigDecimal("total") : BigDecimal.ZERO;
+            }
+        }
+    }
+
+    public void deleteIncome(int incomeId, int userId) throws SQLException {
+        String sql = "DELETE FROM income WHERE income_id = ? AND user_id = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, incomeId);
+            ps.setInt(2, userId);
+            ps.executeUpdate();
+        }
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/dao/ExpenseDAO.java
+// LAYER: DAO (JDBC)
+// ========================================
+
+package com.budget.dao;
+
+import com.budget.model.Expense;
+import com.budget.util.DBConnection;
+
+import java.math.BigDecimal;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public class ExpenseDAO {
+
+    public void addExpense(Expense e) throws SQLException {
+        String sql = "INSERT INTO expenses (user_id, category_id, expense_name, category_name, amount, expense_date, month_key, notes) "
+                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, e.getUserId());
+            if (e.getCategoryId() != null) {
+                ps.setInt(2, e.getCategoryId());
+            } else {
+                ps.setNull(2, Types.INTEGER);
+            }
+            ps.setString(3, e.getExpenseName());
+            ps.setString(4, e.getCategoryName());
+            ps.setBigDecimal(5, e.getAmount());
+            ps.setDate(6, Date.valueOf(e.getExpenseDate()));
+            ps.setString(7, e.getMonthKey());
+            ps.setString(8, e.getNotes());
+            ps.executeUpdate();
+        }
+    }
+
+    public void updateExpense(Expense e) throws SQLException {
+        String sql = "UPDATE expenses SET category_id = ?, expense_name = ?, category_name = ?, "
+                   + "amount = ?, expense_date = ?, month_key = ?, notes = ? "
+                   + "WHERE expense_id = ? AND user_id = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (e.getCategoryId() != null) {
+                ps.setInt(1, e.getCategoryId());
+            } else {
+                ps.setNull(1, Types.INTEGER);
+            }
+            ps.setString(2, e.getExpenseName());
+            ps.setString(3, e.getCategoryName());
+            ps.setBigDecimal(4, e.getAmount());
+            ps.setDate(5, Date.valueOf(e.getExpenseDate()));
+            ps.setString(6, e.getMonthKey());
+            ps.setString(7, e.getNotes());
+            ps.setInt(8, e.getExpenseId());
+            ps.setInt(9, e.getUserId());
+            ps.executeUpdate();
+        }
+    }
+
+    public void deleteExpense(int expenseId, int userId) throws SQLException {
+        String sql = "DELETE FROM expenses WHERE expense_id = ? AND user_id = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, expenseId);
+            ps.setInt(2, userId);
+            ps.executeUpdate();
+        }
+    }
+
+    public Expense findById(int expenseId, int userId) throws SQLException {
+        String sql = "SELECT * FROM expenses WHERE expense_id = ? AND user_id = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, expenseId);
+            ps.setInt(2, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
+    public List<Expense> getByMonth(int userId, String monthKey) throws SQLException {
+        String sql = "SELECT * FROM expenses WHERE user_id = ? AND month_key = ? "
+                   + "ORDER BY expense_date DESC, expense_id DESC";
+        List<Expense> list = new ArrayList<>();
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, monthKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRow(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    public BigDecimal getTotalExpenses(int userId, String monthKey) throws SQLException {
+        String sql = "SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE user_id = ? AND month_key = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, monthKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getBigDecimal("total") : BigDecimal.ZERO;
+            }
+        }
+    }
+
+    public Map<String, BigDecimal> getCategoryTotals(int userId, String monthKey) throws SQLException {
+        String sql = "SELECT category_name, COALESCE(SUM(amount), 0) AS total "
+                   + "FROM expenses WHERE user_id = ? AND month_key = ? "
+                   + "GROUP BY category_name ORDER BY total DESC";
+        Map<String, BigDecimal> map = new LinkedHashMap<>();
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, monthKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    map.put(rs.getString("category_name"), rs.getBigDecimal("total"));
+                }
+            }
+        }
+        return map;
+    }
+
+    private Expense mapRow(ResultSet rs) throws SQLException {
+        int catIdRaw = rs.getInt("category_id");
+        Integer catId = rs.wasNull() ? null : catIdRaw;
+        return new Expense(
+            rs.getInt("expense_id"),
+            rs.getInt("user_id"),
+            catId,
+            rs.getString("expense_name"),
+            rs.getString("category_name"),
+            rs.getBigDecimal("amount"),
+            rs.getDate("expense_date").toLocalDate(),
+            rs.getString("month_key"),
+            rs.getString("notes")
+        );
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/dao/BudgetDAO.java
+// LAYER: DAO (JDBC)
+// ========================================
+
+package com.budget.dao;
+
+import com.budget.model.BudgetCategory;
+import com.budget.util.DBConnection;
+
+import java.math.BigDecimal;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+public class BudgetDAO {
+
+    public static final String[] DEFAULT_CATEGORIES = {
+        "Food & Groceries",
+        "Housing & Rent",
+        "Transport",
+        "Education",
+        "Utilities",
+        "Healthcare",
+        "Entertainment",
+        "Shopping",
+        "Other"
+    };
+
+    public void saveMonthlyBudget(int userId, String monthKey, BigDecimal totalBudget) throws SQLException {
+        String sql = "INSERT INTO monthly_budget (user_id, month_key, total_budget) VALUES (?, ?, ?) "
+                   + "ON DUPLICATE KEY UPDATE total_budget = VALUES(total_budget)";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, monthKey);
+            ps.setBigDecimal(3, totalBudget);
+            ps.executeUpdate();
+        }
+    }
+
+    public BigDecimal getMonthlyBudget(int userId, String monthKey) throws SQLException {
+        String sql = "SELECT total_budget FROM monthly_budget WHERE user_id = ? AND month_key = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, monthKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getBigDecimal("total_budget") : BigDecimal.ZERO;
+            }
+        }
+    }
+
+    public void saveCategoryLimit(int userId, String categoryName, String monthKey, BigDecimal limitAmount) throws SQLException {
+        String sql = "INSERT INTO budget_categories (user_id, category_name, month_key, limit_amount) VALUES (?, ?, ?, ?) "
+                   + "ON DUPLICATE KEY UPDATE limit_amount = VALUES(limit_amount)";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, categoryName);
+            ps.setString(3, monthKey);
+            ps.setBigDecimal(4, limitAmount);
+            ps.executeUpdate();
+        }
+    }
+
+    public Integer findCategoryId(int userId, String categoryName, String monthKey) throws SQLException {
+        String sql = "SELECT category_id FROM budget_categories WHERE user_id = ? AND category_name = ? AND month_key = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, categoryName);
+            ps.setString(3, monthKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt("category_id") : null;
+            }
+        }
+    }
+
+    public List<BudgetCategory> getCategoriesWithSpent(int userId, String monthKey, Map<String, BigDecimal> spentByCat) throws SQLException {
+        String sql = "SELECT category_id, user_id, category_name, month_key, limit_amount "
+                   + "FROM budget_categories WHERE user_id = ? AND month_key = ? ORDER BY category_name ASC";
+        List<BudgetCategory> list = new ArrayList<>();
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, monthKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    BudgetCategory cat = new BudgetCategory(
+                        rs.getInt("category_id"),
+                        rs.getInt("user_id"),
+                        rs.getString("category_name"),
+                        rs.getString("month_key"),
+                        rs.getBigDecimal("limit_amount")
+                    );
+                    cat.setSpentAmount(spentByCat.getOrDefault(cat.getCategoryName(), BigDecimal.ZERO));
+                    list.add(cat);
+                }
+            }
+        }
+        return list;
+    }
+
+    public void deleteCategoryLimit(int categoryId, int userId) throws SQLException {
+        String sql = "DELETE FROM budget_categories WHERE category_id = ? AND user_id = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, categoryId);
+            ps.setInt(2, userId);
+            ps.executeUpdate();
+        }
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/servlet/RegisterServlet.java
+// LAYER: Servlet (Auth)
+// ========================================
+
+package com.budget.servlet;
+
+import com.budget.dao.UserDAO;
+import com.budget.model.User;
+import com.budget.util.PasswordUtil;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import java.io.IOException;
+import java.sql.SQLException;
+
+@WebServlet("/register")
+public class RegisterServlet extends HttpServlet {
+
+    private final UserDAO userDAO = new UserDAO();
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        req.getRequestDispatcher("/register.jsp").forward(req, resp);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        req.setCharacterEncoding("UTF-8");
+        String fullName = trimParam(req, "fullName");
+        String username = trimParam(req, "username");
+        String email = trimParam(req, "email");
+        String password = req.getParameter("password");
+        String confirm = req.getParameter("confirmPassword");
+
+        if (fullName.isEmpty() || username.length() < 3 || email.isEmpty() || password == null || password.length() < 6) {
+            req.setAttribute("error", "Please fill all fields. Username min 3 chars, password min 6 chars.");
+            req.getRequestDispatcher("/register.jsp").forward(req, resp);
+            return;
+        }
+        if (!password.equals(confirm)) {
+            req.setAttribute("error", "Passwords do not match.");
+            req.getRequestDispatcher("/register.jsp").forward(req, resp);
+            return;
+        }
+
+        try {
+            if (userDAO.usernameOrEmailExists(username, email)) {
+                req.setAttribute("error", "Username or email is already registered.");
+                req.getRequestDispatcher("/register.jsp").forward(req, resp);
+                return;
+            }
+            String hashed = PasswordUtil.hashPassword(password);
+            userDAO.register(new User(0, fullName, username, email, hashed));
+            resp.sendRedirect(req.getContextPath() + "/login.jsp?registered=1");
+        } catch (SQLException e) {
+            req.setAttribute("error", "Database error: " + e.getMessage());
+            req.getRequestDispatcher("/register.jsp").forward(req, resp);
+        }
+    }
+
+    private String trimParam(HttpServletRequest req, String name) {
+        String val = req.getParameter(name);
+        return val == null ? "" : val.trim();
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/servlet/LoginServlet.java
+// LAYER: Servlet (Auth)
+// ========================================
+
+package com.budget.servlet;
+
+import com.budget.dao.UserDAO;
+import com.budget.model.User;
+import com.budget.util.PasswordUtil;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import java.io.IOException;
+import java.sql.SQLException;
+
+@WebServlet("/login")
+public class LoginServlet extends HttpServlet {
+
+    private final UserDAO userDAO = new UserDAO();
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        req.getRequestDispatcher("/login.jsp").forward(req, resp);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        req.setCharacterEncoding("UTF-8");
+        String username = req.getParameter("username");
+        String password = req.getParameter("password");
+
+        if (username == null || username.isBlank() || password == null || password.isBlank()) {
+            req.setAttribute("error", "Enter both username and password.");
+            req.getRequestDispatcher("/login.jsp").forward(req, resp);
+            return;
+        }
+
+        try {
+            User user = userDAO.findByUsername(username.trim());
+            if (user == null || !PasswordUtil.verifyPassword(password, user.getPasswordHash())) {
+                req.setAttribute("error", "Invalid username or password.");
+                req.getRequestDispatcher("/login.jsp").forward(req, resp);
+                return;
+            }
+            user.setPasswordHash(null); // never keep hash in session
+            HttpSession oldSession = req.getSession(false);
+            if (oldSession != null) oldSession.invalidate();
+
+            HttpSession session = req.getSession(true);
+            session.setAttribute("user", user);
+            resp.sendRedirect(req.getContextPath() + "/dashboard");
+        } catch (SQLException e) {
+            req.setAttribute("error", "Database error: " + e.getMessage());
+            req.getRequestDispatcher("/login.jsp").forward(req, resp);
+        }
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/servlet/LogoutServlet.java
+// LAYER: Servlet (Auth)
+// ========================================
+
+package com.budget.servlet;
+
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import java.io.IOException;
+
+@WebServlet("/logout")
+public class LogoutServlet extends HttpServlet {
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        HttpSession session = req.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        resp.sendRedirect(req.getContextPath() + "/login.jsp");
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/servlet/DashboardServlet.java
+// LAYER: Servlet (Dashboard)
+// ========================================
+
+package com.budget.servlet;
+
+import com.budget.dao.BudgetDAO;
+import com.budget.dao.ExpenseDAO;
+import com.budget.dao.IncomeDAO;
+import com.budget.model.BudgetCategory;
+import com.budget.model.Expense;
+import com.budget.model.User;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Map;
+
+@WebServlet("/dashboard")
+public class DashboardServlet extends HttpServlet {
+
+    private final IncomeDAO incomeDAO = new IncomeDAO();
+    private final ExpenseDAO expenseDAO = new ExpenseDAO();
+    private final BudgetDAO budgetDAO = new BudgetDAO();
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        HttpSession session = req.getSession(false);
+        User user = (session == null) ? null : (User) session.getAttribute("user");
+        if (user == null) {
+            resp.sendRedirect(req.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String monthKey = resolveMonth(req.getParameter("month"));
+        try {
+            BigDecimal totalIncome = incomeDAO.getTotalIncome(user.getUserId(), monthKey);
+            BigDecimal totalExpenses = expenseDAO.getTotalExpenses(user.getUserId(), monthKey);
+            BigDecimal monthlyBudget = budgetDAO.getMonthlyBudget(user.getUserId(), monthKey);
+            BigDecimal remainingBalance = totalIncome.subtract(totalExpenses);
+            BigDecimal remainingBudget = monthlyBudget.subtract(totalExpenses);
+            Map<String, BigDecimal> categoryTotals = expenseDAO.getCategoryTotals(user.getUserId(), monthKey);
+            List<BudgetCategory> categories = budgetDAO.getCategoriesWithSpent(user.getUserId(), monthKey, categoryTotals);
+            List<Expense> expenses = expenseDAO.getByMonth(user.getUserId(), monthKey);
+
+            req.setAttribute("monthKey", monthKey);
+            req.setAttribute("totalIncome", totalIncome);
+            req.setAttribute("totalExpenses", totalExpenses);
+            req.setAttribute("monthlyBudget", monthlyBudget);
+            req.setAttribute("remainingBalance", remainingBalance);
+            req.setAttribute("remainingBudget", remainingBudget);
+            req.setAttribute("overBudget", monthlyBudget.compareTo(BigDecimal.ZERO) > 0 && totalExpenses.compareTo(monthlyBudget) > 0);
+            req.setAttribute("categoryTotals", categoryTotals);
+            req.setAttribute("budgetCategories", categories);
+            req.setAttribute("recentExpenses", expenses.size() > 6 ? expenses.subList(0, 6) : expenses);
+            req.getRequestDispatcher("/dashboard.jsp").forward(req, resp);
+        } catch (SQLException e) {
+            req.setAttribute("error", "Database error: " + e.getMessage());
+            req.getRequestDispatcher("/dashboard.jsp").forward(req, resp);
+        }
+    }
+
+    static String resolveMonth(String raw) {
+        if (raw != null && raw.matches("^\\d{4}-\\d{2}$")) {
+            return raw;
+        }
+        return YearMonth.now().toString();
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/servlet/IncomeServlet.java
+// LAYER: Servlet (Income)
+// ========================================
+
+package com.budget.servlet;
+
+import com.budget.dao.IncomeDAO;
+import com.budget.model.Income;
+import com.budget.model.User;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.time.LocalDate;
+
+@WebServlet("/income")
+public class IncomeServlet extends HttpServlet {
+
+    private final IncomeDAO incomeDAO = new IncomeDAO();
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        HttpSession session = req.getSession(false);
+        User user = (session == null) ? null : (User) session.getAttribute("user");
+        if (user == null) {
+            resp.sendRedirect(req.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String monthKey = DashboardServlet.resolveMonth(req.getParameter("month"));
+        try {
+            req.setAttribute("monthKey", monthKey);
+            req.setAttribute("incomes", incomeDAO.getByMonth(user.getUserId(), monthKey));
+            req.setAttribute("totalIncome", incomeDAO.getTotalIncome(user.getUserId(), monthKey));
+            req.getRequestDispatcher("/income.jsp").forward(req, resp);
+        } catch (SQLException e) {
+            req.setAttribute("error", "Database error: " + e.getMessage());
+            req.getRequestDispatcher("/income.jsp").forward(req, resp);
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        req.setCharacterEncoding("UTF-8");
+        HttpSession session = req.getSession(false);
+        User user = (session == null) ? null : (User) session.getAttribute("user");
+        if (user == null) {
+            resp.sendRedirect(req.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String action = req.getParameter("action");
+        String monthKey = DashboardServlet.resolveMonth(req.getParameter("month"));
+
+        try {
+            if ("delete".equals(action)) {
+                int id = Integer.parseInt(req.getParameter("incomeId"));
+                incomeDAO.deleteIncome(id, user.getUserId());
+            } else {
+                String source = req.getParameter("source").trim();
+                BigDecimal amount = new BigDecimal(req.getParameter("amount").trim());
+                LocalDate date = LocalDate.parse(req.getParameter("incomeDate").trim());
+                if (!source.isEmpty() && amount.compareTo(BigDecimal.ZERO) > 0) {
+                    String entryMonth = date.toString().substring(0, 7);
+                    incomeDAO.addIncome(new Income(0, user.getUserId(), source, amount, date, entryMonth));
+                    monthKey = entryMonth;
+                }
+            }
+            resp.sendRedirect(req.getContextPath() + "/income?month=" + monthKey);
+        } catch (Exception e) {
+            resp.sendRedirect(req.getContextPath() + "/income?month=" + monthKey + "&error=invalid");
+        }
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/servlet/ExpenseServlet.java
+// LAYER: Servlet (Expenses)
+// ========================================
+
+package com.budget.servlet;
+
+import com.budget.dao.BudgetDAO;
+import com.budget.dao.ExpenseDAO;
+import com.budget.model.Expense;
+import com.budget.model.User;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.time.LocalDate;
+
+@WebServlet("/expenses")
+public class ExpenseServlet extends HttpServlet {
+
+    private final ExpenseDAO expenseDAO = new ExpenseDAO();
+    private final BudgetDAO budgetDAO = new BudgetDAO();
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        HttpSession session = req.getSession(false);
+        User user = (session == null) ? null : (User) session.getAttribute("user");
+        if (user == null) {
+            resp.sendRedirect(req.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String monthKey = DashboardServlet.resolveMonth(req.getParameter("month"));
+        try {
+            String editIdParam = req.getParameter("editId");
+            if (editIdParam != null && !editIdParam.isBlank()) {
+                Expense editTarget = expenseDAO.findById(Integer.parseInt(editIdParam), user.getUserId());
+                req.setAttribute("editingExpense", editTarget);
+            }
+            req.setAttribute("monthKey", monthKey);
+            req.setAttribute("categories", BudgetDAO.DEFAULT_CATEGORIES);
+            req.setAttribute("expenses", expenseDAO.getByMonth(user.getUserId(), monthKey));
+            req.setAttribute("totalExpenses", expenseDAO.getTotalExpenses(user.getUserId(), monthKey));
+            req.getRequestDispatcher("/expenses.jsp").forward(req, resp);
+        } catch (SQLException e) {
+            req.setAttribute("error", "Database error: " + e.getMessage());
+            req.getRequestDispatcher("/expenses.jsp").forward(req, resp);
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        req.setCharacterEncoding("UTF-8");
+        HttpSession session = req.getSession(false);
+        User user = (session == null) ? null : (User) session.getAttribute("user");
+        if (user == null) {
+            resp.sendRedirect(req.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String action = req.getParameter("action");
+        String monthKey = DashboardServlet.resolveMonth(req.getParameter("month"));
+
+        try {
+            if ("delete".equals(action)) {
+                int id = Integer.parseInt(req.getParameter("expenseId"));
+                expenseDAO.deleteExpense(id, user.getUserId());
+            } else {
+                String name = req.getParameter("expenseName").trim();
+                String category = req.getParameter("categoryName").trim();
+                BigDecimal amount = new BigDecimal(req.getParameter("amount").trim());
+                LocalDate date = LocalDate.parse(req.getParameter("expenseDate").trim());
+                String notes = req.getParameter("notes") == null ? "" : req.getParameter("notes").trim();
+                String entryMonth = date.toString().substring(0, 7);
+                Integer catId = budgetDAO.findCategoryId(user.getUserId(), category, entryMonth);
+
+                if (name.isEmpty() || amount.compareTo(BigDecimal.ZERO) <= 0) {
+                    resp.sendRedirect(req.getContextPath() + "/expenses?month=" + monthKey + "&error=invalid");
+                    return;
+                }
+
+                if ("update".equals(action)) {
+                    int id = Integer.parseInt(req.getParameter("expenseId"));
+                    expenseDAO.updateExpense(new Expense(id, user.getUserId(), catId, name, category, amount, date, entryMonth, notes));
+                } else {
+                    expenseDAO.addExpense(new Expense(0, user.getUserId(), catId, name, category, amount, date, entryMonth, notes));
+                }
+                monthKey = entryMonth;
+            }
+            resp.sendRedirect(req.getContextPath() + "/expenses?month=" + monthKey);
+        } catch (Exception e) {
+            resp.sendRedirect(req.getContextPath() + "/expenses?month=" + monthKey + "&error=invalid");
+        }
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/servlet/BudgetServlet.java
+// LAYER: Servlet (Budgets)
+// ========================================
+
+package com.budget.servlet;
+
+import com.budget.dao.BudgetDAO;
+import com.budget.dao.ExpenseDAO;
+import com.budget.model.BudgetCategory;
+import com.budget.model.User;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Map;
+
+@WebServlet("/budget")
+public class BudgetServlet extends HttpServlet {
+
+    private final BudgetDAO budgetDAO = new BudgetDAO();
+    private final ExpenseDAO expenseDAO = new ExpenseDAO();
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        HttpSession session = req.getSession(false);
+        User user = (session == null) ? null : (User) session.getAttribute("user");
+        if (user == null) {
+            resp.sendRedirect(req.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String monthKey = DashboardServlet.resolveMonth(req.getParameter("month"));
+        try {
+            BigDecimal monthlyBudget = budgetDAO.getMonthlyBudget(user.getUserId(), monthKey);
+            BigDecimal totalExpenses = expenseDAO.getTotalExpenses(user.getUserId(), monthKey);
+            Map<String, BigDecimal> spentMap = expenseDAO.getCategoryTotals(user.getUserId(), monthKey);
+            List<BudgetCategory> categories = budgetDAO.getCategoriesWithSpent(user.getUserId(), monthKey, spentMap);
+
+            req.setAttribute("monthKey", monthKey);
+            req.setAttribute("defaultCategories", BudgetDAO.DEFAULT_CATEGORIES);
+            req.setAttribute("monthlyBudget", monthlyBudget);
+            req.setAttribute("totalExpenses", totalExpenses);
+            req.setAttribute("remainingBudget", monthlyBudget.subtract(totalExpenses));
+            req.setAttribute("overBudget", monthlyBudget.compareTo(BigDecimal.ZERO) > 0 && totalExpenses.compareTo(monthlyBudget) > 0);
+            req.setAttribute("budgetCategories", categories);
+            req.getRequestDispatcher("/budget.jsp").forward(req, resp);
+        } catch (SQLException e) {
+            req.setAttribute("error", "Database error: " + e.getMessage());
+            req.getRequestDispatcher("/budget.jsp").forward(req, resp);
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        req.setCharacterEncoding("UTF-8");
+        HttpSession session = req.getSession(false);
+        User user = (session == null) ? null : (User) session.getAttribute("user");
+        if (user == null) {
+            resp.sendRedirect(req.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String action = req.getParameter("action");
+        String monthKey = DashboardServlet.resolveMonth(req.getParameter("month"));
+
+        try {
+            if ("setMonthly".equals(action)) {
+                BigDecimal total = new BigDecimal(req.getParameter("totalBudget").trim());
+                if (total.compareTo(BigDecimal.ZERO) >= 0) {
+                    budgetDAO.saveMonthlyBudget(user.getUserId(), monthKey, total);
+                }
+            } else if ("setCategory".equals(action)) {
+                String categoryName = req.getParameter("categoryName").trim();
+                BigDecimal limit = new BigDecimal(req.getParameter("limitAmount").trim());
+                if (!categoryName.isEmpty() && limit.compareTo(BigDecimal.ZERO) >= 0) {
+                    budgetDAO.saveCategoryLimit(user.getUserId(), categoryName, monthKey, limit);
+                }
+            } else if ("deleteCategory".equals(action)) {
+                int id = Integer.parseInt(req.getParameter("categoryId"));
+                budgetDAO.deleteCategoryLimit(id, user.getUserId());
+            }
+            resp.sendRedirect(req.getContextPath() + "/budget?month=" + monthKey);
+        } catch (Exception e) {
+            resp.sendRedirect(req.getContextPath() + "/budget?month=" + monthKey + "&error=invalid");
+        }
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/java/com/budget/servlet/ReportServlet.java
+// LAYER: Servlet (Reports)
+// ========================================
+
+package com.budget.servlet;
+
+import com.budget.dao.BudgetDAO;
+import com.budget.dao.ExpenseDAO;
+import com.budget.dao.IncomeDAO;
+import com.budget.model.User;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.util.Map;
+
+@WebServlet("/reports")
+public class ReportServlet extends HttpServlet {
+
+    private final IncomeDAO incomeDAO = new IncomeDAO();
+    private final ExpenseDAO expenseDAO = new ExpenseDAO();
+    private final BudgetDAO budgetDAO = new BudgetDAO();
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        HttpSession session = req.getSession(false);
+        User user = (session == null) ? null : (User) session.getAttribute("user");
+        if (user == null) {
+            resp.sendRedirect(req.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String monthKey = DashboardServlet.resolveMonth(req.getParameter("month"));
+        try {
+            BigDecimal totalIncome = incomeDAO.getTotalIncome(user.getUserId(), monthKey);
+            BigDecimal totalExpenses = expenseDAO.getTotalExpenses(user.getUserId(), monthKey);
+            BigDecimal monthlyBudget = budgetDAO.getMonthlyBudget(user.getUserId(), monthKey);
+            Map<String, BigDecimal> categoryTotals = expenseDAO.getCategoryTotals(user.getUserId(), monthKey);
+
+            req.setAttribute("monthKey", monthKey);
+            req.setAttribute("totalIncome", totalIncome);
+            req.setAttribute("totalExpenses", totalExpenses);
+            req.setAttribute("monthlyBudget", monthlyBudget);
+            req.setAttribute("remainingBalance", totalIncome.subtract(totalExpenses));
+            req.setAttribute("categoryTotals", categoryTotals);
+            req.getRequestDispatcher("/reports.jsp").forward(req, resp);
+        } catch (SQLException e) {
+            req.setAttribute("error", "Database error: " + e.getMessage());
+            req.getRequestDispatcher("/reports.jsp").forward(req, resp);
+        }
+    }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/assets/css/style.css
+// LAYER: Frontend (CSS)
+// ========================================
+
+:root {
+  --bg-canvas: #f7f8fc;
+  --surface: #ffffff;
+  --ink: #24303f;
+  --muted: #64748b;
+  --border: #e5e9f2;
+  --pastel-mint: #e6f6ee;
+  --pastel-mint-text: #1b6b49;
+  --pastel-lavender: #f0ecfb;
+  --pastel-lavender-text: #4d3a8a;
+  --pastel-peach: #fff0e6;
+  --pastel-peach-text: #9a4a1c;
+  --pastel-sky: #e8f3fc;
+  --pastel-sky-text: #1d5d8c;
+  --pastel-rose: #fdecef;
+  --pastel-rose-text: #9f2940;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 245px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 0.9rem;
+}
+
+.brand-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink);
+  padding: 0.4rem 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1rem;
+}
+
+.nav-item-link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.25rem;
+  border-radius: 10px;
+  color: #475569;
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.94rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-item-link:hover {
+  background: #f1f5f9;
+  color: var(--ink);
+}
+
+.nav-item-link.active {
+  background: var(--pastel-mint);
+  color: var(--pastel-mint-text);
+  font-weight: 600;
+}
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+  padding: 1.75rem 2rem;
+}
+
+.kpi-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.2rem 1.35rem;
+  height: 100%;
+}
+
+.kpi-mint { background: var(--pastel-mint); color: var(--pastel-mint-text); }
+.kpi-lavender { background: var(--pastel-lavender); color: var(--pastel-lavender-text); }
+.kpi-peach { background: var(--pastel-peach); color: var(--pastel-peach-text); }
+.kpi-sky { background: var(--pastel-sky); color: var(--pastel-sky-text); }
+.kpi-rose { background: var(--pastel-rose); color: var(--pastel-rose-text); }
+
+.kpi-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.kpi-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  margin-top: 0.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.35rem;
+}
+
+.auth-wrapper {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #e8f3fc 0%, #f0ecfb 50%, #e6f6ee 100%);
+  padding: 1.5rem;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 2rem;
+}
+
+.btn-pastel-primary {
+  background-color: #2f7a5a;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  font-weight: 500;
+}
+
+.btn-pastel-primary:hover {
+  background-color: #256349;
+  color: #ffffff;
+}
+
+.mobile-topbar {
+  display: none;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (max-width: 991.98px) {
+  .app-shell { flex-direction: column; }
+  .mobile-topbar { display: flex; }
+  .sidebar {
+    display: none;
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar.open { display: flex; }
+  .main-content { padding: 1.25rem 1rem; }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/assets/js/app.js
+// LAYER: Frontend (JS)
+// ========================================
+
+function toggleSidebar() {
+  var sidebar = document.getElementById("sidebarNav");
+  if (sidebar) {
+    sidebar.classList.toggle("open");
+  }
+}
+
+function confirmDelete(label) {
+  return window.confirm("Are you sure you want to delete this " + label + "?");
+}
+
+function onMonthChange(selectEl, baseUrl) {
+  if (selectEl && selectEl.value) {
+    window.location.href = baseUrl + "?month=" + encodeURIComponent(selectEl.value);
+  }
+}
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/includes/sidebar.jsp
+// LAYER: JSP Include
+// ========================================
+
+<%@ page import="com.budget.model.User, com.budget.util.HtmlUtil" %>
+<%
+    User navUser = (User) session.getAttribute("user");
+    String activePage = (String) request.getAttribute("activePage");
+    if (activePage == null) activePage = "";
+    String navMonth = (String) request.getAttribute("monthKey");
+    String monthQuery = (navMonth != null && !navMonth.isEmpty()) ? ("?month=" + HtmlUtil.esc(navMonth)) : "";
+    String ctx = request.getContextPath();
+%>
+<div class="mobile-topbar">
+    <span class="fw-bold">Monthly Budget Planner</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleSidebar()">Menu</button>
+</div>
+<aside id="sidebarNav" class="sidebar">
+    <div class="brand-title">Monthly Budget Planner</div>
+    <nav class="flex-grow-1">
+        <a href="<%= ctx %>/dashboard<%= monthQuery %>" class="nav-item-link <%= "dashboard".equals(activePage) ? "active" : "" %>">Dashboard</a>
+        <a href="<%= ctx %>/income<%= monthQuery %>" class="nav-item-link <%= "income".equals(activePage) ? "active" : "" %>">Income</a>
+        <a href="<%= ctx %>/expenses<%= monthQuery %>" class="nav-item-link <%= "expenses".equals(activePage) ? "active" : "" %>">Expenses</a>
+        <a href="<%= ctx %>/budget<%= monthQuery %>" class="nav-item-link <%= "budget".equals(activePage) ? "active" : "" %>">Monthly Budget</a>
+        <a href="<%= ctx %>/reports<%= monthQuery %>" class="nav-item-link <%= "reports".equals(activePage) ? "active" : "" %>">Reports</a>
+    </nav>
+    <div class="border-top pt-3 mt-3 px-2">
+        <div class="small fw-semibold text-truncate"><%= navUser != null ? HtmlUtil.esc(navUser.getFullName()) : "Guest" %></div>
+        <div class="small text-muted text-truncate mb-2">@<%= navUser != null ? HtmlUtil.esc(navUser.getUsername()) : "" %></div>
+        <a href="<%= ctx %>/logout" class="btn btn-sm btn-outline-secondary w-100">Logout</a>
+    </div>
+</aside>
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/index.jsp
+// LAYER: JSP View
+// ========================================
+
+<%
+    if (session.getAttribute("user") != null) {
+        response.sendRedirect(request.getContextPath() + "/dashboard");
+    } else {
+        response.sendRedirect(request.getContextPath() + "/login.jsp");
+    }
+%>
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/login.jsp
+// LAYER: JSP View (Auth)
+// ========================================
+
+<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ page import="com.budget.util.HtmlUtil" %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Monthly Budget Planner</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="<%= request.getContextPath() %>/assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <h1 class="h4 fw-bold mb-1">Monthly Budget Planner</h1>
+        <p class="text-muted small mb-4">Sign in to manage your monthly income, expenses, and limits.</p>
+
+        <% if ("1".equals(request.getParameter("registered"))) { %>
+            <div class="alert alert-success py-2 small">Account created! Please log in below.</div>
+        <% } %>
+        <% String error = (String) request.getAttribute("error"); if (error != null) { %>
+            <div class="alert alert-danger py-2 small"><%= HtmlUtil.esc(error) %></div>
+        <% } %>
+
+        <form action="<%= request.getContextPath() %>/login" method="post">
+            <div class="mb-3">
+                <label class="form-label small fw-medium">Username</label>
+                <input type="text" name="username" class="form-control" required placeholder="Enter username">
+            </div>
+            <div class="mb-4">
+                <label class="form-label small fw-medium">Password</label>
+                <input type="password" name="password" class="form-control" required placeholder="Enter password">
+            </div>
+            <button type="submit" class="btn btn-pastel-primary w-100 py-2">Login</button>
+        </form>
+
+        <p class="text-center small text-muted mt-4 mb-0">
+            New here? <a href="<%= request.getContextPath() %>/register.jsp" class="fw-semibold text-decoration-none">Create an account</a>
+        </p>
+    </div>
+</div>
+</body>
+</html>
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/register.jsp
+// LAYER: JSP View (Auth)
+// ========================================
+
+<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ page import="com.budget.util.HtmlUtil" %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register — Monthly Budget Planner</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="<%= request.getContextPath() %>/assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <h1 class="h4 fw-bold mb-1">Create Account</h1>
+        <p class="text-muted small mb-4">Start planning your monthly budget with MySQL persistence.</p>
+
+        <% String error = (String) request.getAttribute("error"); if (error != null) { %>
+            <div class="alert alert-danger py-2 small"><%= HtmlUtil.esc(error) %></div>
+        <% } %>
+
+        <form action="<%= request.getContextPath() %>/register" method="post">
+            <div class="mb-3">
+                <label class="form-label small fw-medium">Full Name</label>
+                <input type="text" name="fullName" class="form-control" required maxlength="100">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-medium">Username</label>
+                <input type="text" name="username" class="form-control" required minlength="3" maxlength="50">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-medium">Email</label>
+                <input type="email" name="email" class="form-control" required maxlength="120">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-medium">Password</label>
+                <input type="password" name="password" class="form-control" required minlength="6">
+            </div>
+            <div class="mb-4">
+                <label class="form-label small fw-medium">Confirm Password</label>
+                <input type="password" name="confirmPassword" class="form-control" required minlength="6">
+            </div>
+            <button type="submit" class="btn btn-pastel-primary w-100 py-2">Register</button>
+        </form>
+
+        <p class="text-center small text-muted mt-4 mb-0">
+            Already have an account? <a href="<%= request.getContextPath() %>/login.jsp" class="fw-semibold text-decoration-none">Login</a>
+        </p>
+    </div>
+</div>
+</body>
+</html>
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/dashboard.jsp
+// LAYER: JSP View (Dashboard)
+// ========================================
+
+<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ page import="java.math.BigDecimal, java.util.*, com.budget.model.*, com.budget.util.HtmlUtil" %>
+<%
+    if (session.getAttribute("user") == null) { response.sendRedirect("login.jsp"); return; }
+    request.setAttribute("activePage", "dashboard");
+    String monthKey = (String) request.getAttribute("monthKey");
+    BigDecimal totalIncome = (BigDecimal) request.getAttribute("totalIncome");
+    BigDecimal totalExpenses = (BigDecimal) request.getAttribute("totalExpenses");
+    BigDecimal monthlyBudget = (BigDecimal) request.getAttribute("monthlyBudget");
+    BigDecimal remainingBalance = (BigDecimal) request.getAttribute("remainingBalance");
+    Boolean overBudget = (Boolean) request.getAttribute("overBudget");
+    List<BudgetCategory> categories = (List<BudgetCategory>) request.getAttribute("budgetCategories");
+    List<Expense> recent = (List<Expense>) request.getAttribute("recentExpenses");
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard — Monthly Budget Planner</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="<%= request.getContextPath() %>/assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+<div class="app-shell">
+    <jsp:include page="/includes/sidebar.jsp" />
+    <main class="main-content">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h4 fw-bold mb-1">Dashboard</h1>
+                <p class="text-muted small mb-0">Monthly spending summary for <strong><%= HtmlUtil.esc(monthKey) %></strong></p>
+            </div>
+            <input type="month" value="<%= HtmlUtil.esc(monthKey) %>" class="form-control form-control-sm" style="width:auto;"
+                   onchange="onMonthChange(this, '<%= request.getContextPath() %>/dashboard')">
+        </div>
+
+        <% if (Boolean.TRUE.equals(overBudget)) { %>
+            <div class="alert alert-warning border-0 shadow-sm mb-4">
+                <strong>Budget Alert:</strong> Your spending (&#8377;<%= totalExpenses %>) has exceeded your monthly budget (&#8377;<%= monthlyBudget %>).
+            </div>
+        <% } %>
+
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card kpi-mint">
+                    <div class="kpi-label">Total Monthly Income</div>
+                    <div class="kpi-value">&#8377;<%= totalIncome %></div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card kpi-lavender">
+                    <div class="kpi-label">Total Monthly Budget</div>
+                    <div class="kpi-value">&#8377;<%= monthlyBudget %></div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card kpi-peach">
+                    <div class="kpi-label">Total Expenses</div>
+                    <div class="kpi-value">&#8377;<%= totalExpenses %></div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card <%= remainingBalance.compareTo(BigDecimal.ZERO) < 0 ? "kpi-rose" : "kpi-sky" %>">
+                    <div class="kpi-label">Remaining Balance</div>
+                    <div class="kpi-value">&#8377;<%= remainingBalance %></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="panel-card h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h6 fw-bold mb-0">Category Budget Summary</h2>
+                        <a href="<%= request.getContextPath() %>/budget?month=<%= HtmlUtil.esc(monthKey) %>" class="small text-decoration-none">Manage</a>
+                    </div>
+                    <% if (categories == null || categories.isEmpty()) { %>
+                        <p class="text-muted small mb-0">No category limits set for this month yet.</p>
+                    <% } else {
+                        for (BudgetCategory c : categories) {
+                            int pct = c.getLimitAmount().compareTo(BigDecimal.ZERO) > 0
+                                ? c.getSpentAmount().multiply(BigDecimal.valueOf(100)).divide(c.getLimitAmount(), 0, java.math.RoundingMode.HALF_UP).intValue()
+                                : 0;
+                    %>
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span class="fw-medium"><%= HtmlUtil.esc(c.getCategoryName()) %></span>
+                                <span>&#8377;<%= c.getSpentAmount() %> / &#8377;<%= c.getLimitAmount() %></span>
+                            </div>
+                            <div class="progress" style="height:8px;">
+                                <div class="progress-bar <%= c.isOverBudget() ? "bg-danger" : (pct >= 80 ? "bg-warning" : "bg-success") %>"
+                                     style="width:<%= Math.min(100, pct) %>%"></div>
+                            </div>
+                        </div>
+                    <% } } %>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="panel-card h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h6 fw-bold mb-0">Recent Expenses</h2>
+                        <a href="<%= request.getContextPath() %>/expenses?month=<%= HtmlUtil.esc(monthKey) %>" class="small text-decoration-none">View All</a>
+                    </div>
+                    <% if (recent == null || recent.isEmpty()) { %>
+                        <p class="text-muted small mb-0">No expenses logged this month.</p>
+                    <% } else { %>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead>
+                                    <tr class="text-muted small">
+                                        <th>Expense</th><th>Category</th><th>Date</th><th class="text-end">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                <% for (Expense e : recent) { %>
+                                    <tr>
+                                        <td class="fw-medium"><%= HtmlUtil.esc(e.getExpenseName()) %></td>
+                                        <td class="small text-muted"><%= HtmlUtil.esc(e.getCategoryName()) %></td>
+                                        <td class="small text-muted"><%= e.getExpenseDate() %></td>
+                                        <td class="text-end fw-semibold">&#8377;<%= e.getAmount() %></td>
+                                    </tr>
+                                <% } %>
+                                </tbody>
+                            </table>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<script src="<%= request.getContextPath() %>/assets/js/app.js"></script>
+</body>
+</html>
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/income.jsp
+// LAYER: JSP View (Income)
+// ========================================
+
+<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ page import="java.math.BigDecimal, java.time.LocalDate, java.util.*, com.budget.model.Income, com.budget.util.HtmlUtil" %>
+<%
+    if (session.getAttribute("user") == null) { response.sendRedirect("login.jsp"); return; }
+    request.setAttribute("activePage", "income");
+    String monthKey = (String) request.getAttribute("monthKey");
+    BigDecimal totalIncome = (BigDecimal) request.getAttribute("totalIncome");
+    List<Income> incomes = (List<Income>) request.getAttribute("incomes");
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Income — Monthly Budget Planner</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="<%= request.getContextPath() %>/assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+<div class="app-shell">
+    <jsp:include page="/includes/sidebar.jsp" />
+    <main class="main-content">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h4 fw-bold mb-1">Income Management</h1>
+                <p class="text-muted small mb-0">Total Income for <%= HtmlUtil.esc(monthKey) %>: <strong>&#8377;<%= totalIncome %></strong></p>
+            </div>
+            <input type="month" value="<%= HtmlUtil.esc(monthKey) %>" class="form-control form-control-sm" style="width:auto;"
+                   onchange="onMonthChange(this, '<%= request.getContextPath() %>/income')">
+        </div>
+
+        <div class="panel-card mb-4">
+            <h2 class="h6 fw-bold mb-3">Add Income</h2>
+            <form action="<%= request.getContextPath() %>/income" method="post" class="row g-3 align-items-end">
+                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="month" value="<%= HtmlUtil.esc(monthKey) %>">
+                <div class="col-md-5">
+                    <label class="form-label small fw-medium">Income Source</label>
+                    <input type="text" name="source" class="form-control" required maxlength="100" placeholder="e.g., Salary, Freelance, Scholarship">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-medium">Amount (&#8377;)</label>
+                    <input type="number" name="amount" class="form-control" required min="1" step="0.01">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-medium">Date</label>
+                    <input type="date" name="incomeDate" class="form-control" required value="<%= LocalDate.now() %>">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-pastel-primary w-100">Add Income</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="panel-card">
+            <h2 class="h6 fw-bold mb-3">Income History</h2>
+            <% if (incomes == null || incomes.isEmpty()) { %>
+                <p class="text-muted small mb-0">No income records found for <%= HtmlUtil.esc(monthKey) %>.</p>
+            <% } else { %>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr class="small text-muted"><th>Date</th><th>Source</th><th class="text-end">Amount</th><th class="text-end">Action</th></tr>
+                        </thead>
+                        <tbody>
+                        <% for (Income i : incomes) { %>
+                            <tr>
+                                <td class="small text-muted"><%= i.getIncomeDate() %></td>
+                                <td class="fw-medium"><%= HtmlUtil.esc(i.getSource()) %></td>
+                                <td class="text-end fw-semibold text-success">+&#8377;<%= i.getAmount() %></td>
+                                <td class="text-end">
+                                    <form action="<%= request.getContextPath() %>/income" method="post" class="d-inline" onsubmit="return confirmDelete('income record')">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="month" value="<%= HtmlUtil.esc(monthKey) %>">
+                                        <input type="hidden" name="incomeId" value="<%= i.getIncomeId() %>">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            <% } %>
+        </div>
+    </main>
+</div>
+<script src="<%= request.getContextPath() %>/assets/js/app.js"></script>
+</body>
+</html>
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/expenses.jsp
+// LAYER: JSP View (Expenses)
+// ========================================
+
+<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ page import="java.math.BigDecimal, java.time.LocalDate, java.util.*, com.budget.model.Expense, com.budget.util.HtmlUtil" %>
+<%
+    if (session.getAttribute("user") == null) { response.sendRedirect("login.jsp"); return; }
+    request.setAttribute("activePage", "expenses");
+    String monthKey = (String) request.getAttribute("monthKey");
+    BigDecimal totalExpenses = (BigDecimal) request.getAttribute("totalExpenses");
+    String[] categories = (String[]) request.getAttribute("categories");
+    List<Expense> expenses = (List<Expense>) request.getAttribute("expenses");
+    Expense editing = (Expense) request.getAttribute("editingExpense");
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expenses — Monthly Budget Planner</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="<%= request.getContextPath() %>/assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+<div class="app-shell">
+    <jsp:include page="/includes/sidebar.jsp" />
+    <main class="main-content">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h4 fw-bold mb-1">Expense Management</h1>
+                <p class="text-muted small mb-0">Total Expenses for <%= HtmlUtil.esc(monthKey) %>: <strong>&#8377;<%= totalExpenses %></strong></p>
+            </div>
+            <input type="month" value="<%= HtmlUtil.esc(monthKey) %>" class="form-control form-control-sm" style="width:auto;"
+                   onchange="onMonthChange(this, '<%= request.getContextPath() %>/expenses')">
+        </div>
+
+        <div class="panel-card mb-4">
+            <h2 class="h6 fw-bold mb-3"><%= editing != null ? "Edit Expense" : "Add Daily Expense" %></h2>
+            <form action="<%= request.getContextPath() %>/expenses" method="post" class="row g-3 align-items-end">
+                <input type="hidden" name="action" value="<%= editing != null ? "update" : "add" %>">
+                <input type="hidden" name="month" value="<%= HtmlUtil.esc(monthKey) %>">
+                <% if (editing != null) { %>
+                    <input type="hidden" name="expenseId" value="<%= editing.getExpenseId() %>">
+                <% } %>
+                <div class="col-md-3">
+                    <label class="form-label small fw-medium">Expense Name</label>
+                    <input type="text" name="expenseName" class="form-control" required maxlength="100"
+                           value="<%= editing != null ? HtmlUtil.esc(editing.getExpenseName()) : "" %>">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-medium">Category</label>
+                    <select name="categoryName" class="form-select" required>
+                        <% for (String c : categories) { %>
+                            <option value="<%= HtmlUtil.esc(c) %>" <%= (editing != null && c.equals(editing.getCategoryName())) ? "selected" : "" %>>
+                                <%= HtmlUtil.esc(c) %>
+                            </option>
+                        <% } %>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-medium">Amount (&#8377;)</label>
+                    <input type="number" name="amount" class="form-control" required min="0.01" step="0.01"
+                           value="<%= editing != null ? editing.getAmount() : "" %>">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-medium">Date</label>
+                    <input type="date" name="expenseDate" class="form-control" required
+                           value="<%= editing != null ? editing.getExpenseDate() : LocalDate.now() %>">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-pastel-primary w-100"><%= editing != null ? "Update" : "Add Expense" %></button>
+                </div>
+                <div class="col-12">
+                    <input type="text" name="notes" class="form-control form-control-sm" maxlength="200" placeholder="Optional note..."
+                           value="<%= editing != null ? HtmlUtil.esc(editing.getNotes()) : "" %>">
+                </div>
+            </form>
+            <% if (editing != null) { %>
+                <div class="mt-2"><a href="<%= request.getContextPath() %>/expenses?month=<%= HtmlUtil.esc(monthKey) %>" class="small">Cancel editing</a></div>
+            <% } %>
+        </div>
+
+        <div class="panel-card">
+            <h2 class="h6 fw-bold mb-3">Expense History</h2>
+            <% if (expenses == null || expenses.isEmpty()) { %>
+                <p class="text-muted small mb-0">No expenses recorded for <%= HtmlUtil.esc(monthKey) %>.</p>
+            <% } else { %>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr class="small text-muted"><th>Date</th><th>Name</th><th>Category</th><th class="text-end">Amount</th><th class="text-end">Actions</th></tr>
+                        </thead>
+                        <tbody>
+                        <% for (Expense e : expenses) { %>
+                            <tr>
+                                <td class="small text-muted"><%= e.getExpenseDate() %></td>
+                                <td>
+                                    <div class="fw-medium"><%= HtmlUtil.esc(e.getExpenseName()) %></div>
+                                    <% if (!e.getNotes().isEmpty()) { %><div class="small text-muted"><%= HtmlUtil.esc(e.getNotes()) %></div><% } %>
+                                </td>
+                                <td class="small"><%= HtmlUtil.esc(e.getCategoryName()) %></td>
+                                <td class="text-end fw-semibold">&#8377;<%= e.getAmount() %></td>
+                                <td class="text-end text-nowrap">
+                                    <a href="<%= request.getContextPath() %>/expenses?month=<%= HtmlUtil.esc(monthKey) %>&editId=<%= e.getExpenseId() %>"
+                                       class="btn btn-sm btn-outline-secondary me-1">Edit</a>
+                                    <form action="<%= request.getContextPath() %>/expenses" method="post" class="d-inline" onsubmit="return confirmDelete('expense')">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="month" value="<%= HtmlUtil.esc(monthKey) %>">
+                                        <input type="hidden" name="expenseId" value="<%= e.getExpenseId() %>">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            <% } %>
+        </div>
+    </main>
+</div>
+<script src="<%= request.getContextPath() %>/assets/js/app.js"></script>
+</body>
+</html>
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/budget.jsp
+// LAYER: JSP View (Budgets)
+// ========================================
+
+<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ page import="java.math.BigDecimal, java.util.*, com.budget.model.BudgetCategory, com.budget.util.HtmlUtil" %>
+<%
+    if (session.getAttribute("user") == null) { response.sendRedirect("login.jsp"); return; }
+    request.setAttribute("activePage", "budget");
+    String monthKey = (String) request.getAttribute("monthKey");
+    String[] defaults = (String[]) request.getAttribute("defaultCategories");
+    BigDecimal monthlyBudget = (BigDecimal) request.getAttribute("monthlyBudget");
+    BigDecimal totalExpenses = (BigDecimal) request.getAttribute("totalExpenses");
+    BigDecimal remainingBudget = (BigDecimal) request.getAttribute("remainingBudget");
+    Boolean overBudget = (Boolean) request.getAttribute("overBudget");
+    List<BudgetCategory> categories = (List<BudgetCategory>) request.getAttribute("budgetCategories");
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monthly Budget — Monthly Budget Planner</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="<%= request.getContextPath() %>/assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+<div class="app-shell">
+    <jsp:include page="/includes/sidebar.jsp" />
+    <main class="main-content">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h4 fw-bold mb-1">Monthly Budget Management</h1>
+                <p class="text-muted small mb-0">Plan limits for <strong><%= HtmlUtil.esc(monthKey) %></strong></p>
+            </div>
+            <input type="month" value="<%= HtmlUtil.esc(monthKey) %>" class="form-control form-control-sm" style="width:auto;"
+                   onchange="onMonthChange(this, '<%= request.getContextPath() %>/budget')">
+        </div>
+
+        <% if (Boolean.TRUE.equals(overBudget)) { %>
+            <div class="alert alert-danger border-0 mb-4">
+                <strong>Warning:</strong> Monthly expenses (&#8377;<%= totalExpenses %>) exceed your set budget (&#8377;<%= monthlyBudget %>)!
+            </div>
+        <% } %>
+
+        <div class="row g-4 mb-4">
+            <div class="col-md-6">
+                <div class="panel-card h-100">
+                    <h2 class="h6 fw-bold mb-3">Overall Monthly Budget</h2>
+                    <form action="<%= request.getContextPath() %>/budget" method="post" class="d-flex gap-2">
+                        <input type="hidden" name="action" value="setMonthly">
+                        <input type="hidden" name="month" value="<%= HtmlUtil.esc(monthKey) %>">
+                        <input type="number" name="totalBudget" class="form-control" required min="0" step="0.01" value="<%= monthlyBudget %>">
+                        <button type="submit" class="btn btn-pastel-primary text-nowrap">Save Budget</button>
+                    </form>
+                    <div class="small text-muted mt-3">
+                        Spent: <strong>&#8377;<%= totalExpenses %></strong> &middot;
+                        Remaining: <strong class="<%= remainingBudget.compareTo(BigDecimal.ZERO) < 0 ? "text-danger" : "text-success" %>">&#8377;<%= remainingBudget %></strong>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="panel-card h-100">
+                    <h2 class="h6 fw-bold mb-3">Set Category Limit</h2>
+                    <form action="<%= request.getContextPath() %>/budget" method="post" class="row g-2">
+                        <input type="hidden" name="action" value="setCategory">
+                        <input type="hidden" name="month" value="<%= HtmlUtil.esc(monthKey) %>">
+                        <div class="col-sm-6">
+                            <select name="categoryName" class="form-select" required>
+                                <% for (String c : defaults) { %>
+                                    <option value="<%= HtmlUtil.esc(c) %>"><%= HtmlUtil.esc(c) %></option>
+                                <% } %>
+                            </select>
+                        </div>
+                        <div class="col-sm-4">
+                            <input type="number" name="limitAmount" class="form-control" required min="0" step="0.01" placeholder="Limit">
+                        </div>
+                        <div class="col-sm-2">
+                            <button type="submit" class="btn btn-pastel-primary w-100">Set</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <h2 class="h6 fw-bold mb-3">Category-wise Spending Limits</h2>
+            <% if (categories == null || categories.isEmpty()) { %>
+                <p class="text-muted small mb-0">No category limits created for <%= HtmlUtil.esc(monthKey) %> yet.</p>
+            <% } else { %>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr class="small text-muted"><th>Category</th><th class="text-end">Limit</th><th class="text-end">Spent</th><th class="text-end">Remaining</th><th>Status</th><th class="text-end">Action</th></tr>
+                        </thead>
+                        <tbody>
+                        <% for (BudgetCategory c : categories) { %>
+                            <tr>
+                                <td class="fw-medium"><%= HtmlUtil.esc(c.getCategoryName()) %></td>
+                                <td class="text-end">&#8377;<%= c.getLimitAmount() %></td>
+                                <td class="text-end">&#8377;<%= c.getSpentAmount() %></td>
+                                <td class="text-end <%= c.isOverBudget() ? "text-danger fw-semibold" : "text-success" %>">&#8377;<%= c.getRemainingAmount() %></td>
+                                <td class="small fw-semibold <%= c.isOverBudget() ? "text-danger" : "text-success" %>">
+                                    <%= c.isOverBudget() ? "Over Budget" : "Within Limit" %>
+                                </td>
+                                <td class="text-end">
+                                    <form action="<%= request.getContextPath() %>/budget" method="post" class="d-inline" onsubmit="return confirmDelete('category limit')">
+                                        <input type="hidden" name="action" value="deleteCategory">
+                                        <input type="hidden" name="month" value="<%= HtmlUtil.esc(monthKey) %>">
+                                        <input type="hidden" name="categoryId" value="<%= c.getCategoryId() %>">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            <% } %>
+        </div>
+    </main>
+</div>
+<script src="<%= request.getContextPath() %>/assets/js/app.js"></script>
+</body>
+</html>
+
+
+// ========================================
+// FILE: monthly-budget-planner-jsp/src/main/webapp/reports.jsp
+// LAYER: JSP View (Reports)
+// ========================================
+
+<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ page import="java.math.BigDecimal, java.util.*, com.budget.util.HtmlUtil" %>
+<%
+    if (session.getAttribute("user") == null) { response.sendRedirect("login.jsp"); return; }
+    request.setAttribute("activePage", "reports");
+    String monthKey = (String) request.getAttribute("monthKey");
+    BigDecimal totalIncome = (BigDecimal) request.getAttribute("totalIncome");
+    BigDecimal totalExpenses = (BigDecimal) request.getAttribute("totalExpenses");
+    BigDecimal monthlyBudget = (BigDecimal) request.getAttribute("monthlyBudget");
+    BigDecimal remainingBalance = (BigDecimal) request.getAttribute("remainingBalance");
+    Map<String, BigDecimal> categoryTotals = (Map<String, BigDecimal>) request.getAttribute("categoryTotals");
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports — Monthly Budget Planner</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="<%= request.getContextPath() %>/assets/css/style.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-shell">
+    <jsp:include page="/includes/sidebar.jsp" />
+    <main class="main-content">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h4 fw-bold mb-1">Reports & Charts</h1>
+                <p class="text-muted small mb-0">Financial breakdown for <strong><%= HtmlUtil.esc(monthKey) %></strong></p>
+            </div>
+            <input type="month" value="<%= HtmlUtil.esc(monthKey) %>" class="form-control form-control-sm" style="width:auto;"
+                   onchange="onMonthChange(this, '<%= request.getContextPath() %>/reports')">
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+                <div class="panel-card h-100">
+                    <h2 class="h6 fw-bold mb-3">Income vs Budget vs Expenses</h2>
+                    <canvas id="summaryChart" height="220"></canvas>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="panel-card h-100">
+                    <h2 class="h6 fw-bold mb-3">Category-wise Expenses</h2>
+                    <% if (categoryTotals == null || categoryTotals.isEmpty()) { %>
+                        <p class="text-muted small mb-0">Add expenses to view the category chart.</p>
+                    <% } else { %>
+                        <canvas id="categoryChart" height="220"></canvas>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <h2 class="h6 fw-bold mb-3">Category-wise Expense Table</h2>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr class="small text-muted"><th>Category</th><th class="text-end">Total Spent</th></tr></thead>
+                    <tbody>
+                    <% if (categoryTotals != null && !categoryTotals.isEmpty()) {
+                        for (Map.Entry<String, BigDecimal> entry : categoryTotals.entrySet()) { %>
+                        <tr>
+                            <td><%= HtmlUtil.esc(entry.getKey()) %></td>
+                            <td class="text-end fw-semibold">&#8377;<%= entry.getValue() %></td>
+                        </tr>
+                    <% } } else { %>
+                        <tr><td colspan="2" class="text-muted small">No expenses recorded for this month.</td></tr>
+                    <% } %>
+                    </tbody>
+                </table>
+            </div>
+            <div class="small text-muted mt-3">
+                Net Balance: <strong>&#8377;<%= remainingBalance %></strong>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="<%= request.getContextPath() %>/assets/js/app.js"></script>
+<script>
+new Chart(document.getElementById("summaryChart"), {
+    type: "bar",
+    data: {
+        labels: ["Income", "Budget", "Expenses"],
+        datasets: [{
+            label: "Amount (INR)",
+            data: [<%= totalIncome %>, <%= monthlyBudget %>, <%= totalExpenses %>],
+            backgroundColor: ["#7cd4ad", "#b7a7eb", "#f6b289"],
+            borderRadius: 8
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+});
+
+<% if (categoryTotals != null && !categoryTotals.isEmpty()) { %>
+new Chart(document.getElementById("categoryChart"), {
+    type: "doughnut",
+    data: {
+        labels: [<% int ci = 0; for (String k : categoryTotals.keySet()) { if (ci++ > 0) out.print(","); out.print("'" + HtmlUtil.jsEsc(k) + "'"); } %>],
+        datasets: [{
+            data: [<% int vi = 0; for (BigDecimal v : categoryTotals.values()) { if (vi++ > 0) out.print(","); out.print(v); } %>],
+            backgroundColor: ["#7cd4ad", "#8fc7f0", "#b7a7eb", "#f6b289", "#f29fb0", "#a6e1d8", "#f7dc88", "#c5d1e0"]
+        }]
+    },
+    options: { responsive: true }
+});
+<% } %>
+</script>
+</body>
+</html>
+

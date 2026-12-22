@@ -1,0 +1,176 @@
+:root {
+  --bg-canvas: #f7f8fc;
+  --surface: #ffffff;
+  --ink: #24303f;
+  --muted: #64748b;
+  --border: #e5e9f2;
+  --pastel-mint: #e6f6ee;
+  --pastel-mint-text: #1b6b49;
+  --pastel-lavender: #f0ecfb;
+  --pastel-lavender-text: #4d3a8a;
+  --pastel-peach: #fff0e6;
+  --pastel-peach-text: #9a4a1c;
+  --pastel-sky: #e8f3fc;
+  --pastel-sky-text: #1d5d8c;
+  --pastel-rose: #fdecef;
+  --pastel-rose-text: #9f2940;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 245px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 0.9rem;
+}
+
+.brand-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink);
+  padding: 0.4rem 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1rem;
+}
+
+.nav-item-link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.25rem;
+  border-radius: 10px;
+  color: #475569;
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.94rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-item-link:hover {
+  background: #f1f5f9;
+  color: var(--ink);
+}
+
+.nav-item-link.active {
+  background: var(--pastel-mint);
+  color: var(--pastel-mint-text);
+  font-weight: 600;
+}
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+  padding: 1.75rem 2rem;
+}
+
+.kpi-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.2rem 1.35rem;
+  height: 100%;
+}
+
+.kpi-mint { background: var(--pastel-mint); color: var(--pastel-mint-text); }
+.kpi-lavender { background: var(--pastel-lavender); color: var(--pastel-lavender-text); }
+.kpi-peach { background: var(--pastel-peach); color: var(--pastel-peach-text); }
+.kpi-sky { background: var(--pastel-sky); color: var(--pastel-sky-text); }
+.kpi-rose { background: var(--pastel-rose); color: var(--pastel-rose-text); }
+.kpi-cream { background: #fef6db; color: #7c5c0c; }
+
+.status-banner {
+  border-radius: 12px;
+  padding: 0.95rem 1.2rem;
+  border: 1px solid transparent;
+  font-size: 0.94rem;
+}
+.status-within { background: #e6f6ee; color: #1b6b49; border-color: #b7e4cc; }
+.status-full { background: #fef6db; color: #7c5c0c; border-color: #f4df9b; }
+.status-exceeded { background: #fdecef; color: #9f2940; border-color: #f5c2cb; }
+.status-unset { background: #f1f5f9; color: #475569; border-color: #dce3ec; }
+
+.kpi-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.kpi-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  margin-top: 0.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.35rem;
+}
+
+.auth-wrapper {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #e8f3fc 0%, #f0ecfb 50%, #e6f6ee 100%);
+  padding: 1.5rem;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 2rem;
+}
+
+.btn-pastel-primary {
+  background-color: #2f7a5a;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  font-weight: 500;
+}
+
+.btn-pastel-primary:hover {
+  background-color: #256349;
+  color: #ffffff;
+}
+
+.mobile-topbar {
+  display: none;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (max-width: 991.98px) {
+  .app-shell { flex-direction: column; }
+  .mobile-topbar { display: flex; }
+  .sidebar {
+    display: none;
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar.open { display: flex; }
+  .main-content { padding: 1.25rem 1rem; }
+}
